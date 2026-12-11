@@ -94,6 +94,7 @@ class _RawTouchGestureDetectorRegionState
   // and moving the finger drags (to move windows, select text).
   bool _longPressLeftDown = false;
   bool _panDownPending = false;
+  Offset _longPressLastPos = Offset.zero;
   // Touch mode: a quick tap with two fingers is a right click. It is detected from the raw
   // fingers because the gesture recognizers compete and let a single tap win.
   final Map<int, Offset> _fingersDown = {};
@@ -350,6 +351,9 @@ class _RawTouchGestureDetectorRegionState
     if (handleTouch) {
       _longPressLeftDown = false;
       await inputModel.tapUp(MouseButtons.left);
+    } else if (_longPressLeftDown) {
+      _longPressLeftDown = false;
+      await inputModel.tapUp(MouseButtons.left);
     }
   }
 
@@ -372,8 +376,11 @@ class _RawTouchGestureDetectorRegionState
         if (shouldBlockMouseModeEvent()) {
           return;
         }
+        _longPressLastPos = _lastTapDownPositionForMouseMode ?? Offset.zero;
+        _longPressLeftDown = true;
+        await inputModel.tapDown(MouseButtons.left);
+        return;
       }
-      await inputModel.tap(MouseButtons.right);
     } else {
       // It's better to send a message to tell the controlled device that the long press event is triggered.
       // We're now using a `TimerTask` in `InputService.kt` to decide whether to trigger the long press event.
@@ -386,7 +393,15 @@ class _RawTouchGestureDetectorRegionState
       return;
     }
     if (!ffiModel.isPeerMobile) {
-      if (!handleTouch || !_longPressLeftDown) {
+      if (!handleTouch) {
+        if (_longPressLeftDown) {
+          final delta = d.localPosition - _longPressLastPos;
+          _longPressLastPos = d.localPosition;
+          await ffi.cursorModel.updatePan(delta, d.localPosition, handleTouch);
+        }
+        return;
+      }
+      if (!_longPressLeftDown) {
         return;
       }
       if (!ffi.cursorModel.isInRemoteRect(d.localPosition)) {

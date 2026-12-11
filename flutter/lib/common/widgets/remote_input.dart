@@ -107,8 +107,6 @@ class _RawTouchGestureDetectorRegionState
   int _cacheLongPressPositionTs = 0;
   double _mouseScrollIntegral = 0; // mouse scroll speed controller
   double _scale = 1;
-  bool _pinching = false;
-  double _twoFingerScrollIntegral = 0;
 
   // Workaround tap down event when two fingers are used to scale(mobile)
   TapDownDetails? _lastTapDownDetails;
@@ -193,21 +191,7 @@ class _RawTouchGestureDetectorRegionState
         quick &&
         _twoFingerTapEnabled &&
         !isSpecialHoldDragActive;
-    final isThreeFingerTap = _fingersMax == 3 &&
-        positions.length == 3 &&
-        !_fingersMoved &&
-        quick &&
-        _twoFingerTapEnabled;
     _endFingers();
-    if (isThreeFingerTap) {
-      final c = (positions[0] + positions[1] + positions[2]) / 3;
-      if (!ffi.cursorModel.shouldBlock(c.dx, c.dy) &&
-          ffi.cursorModel.isInRemoteRect(c) &&
-          await ffi.cursorModel.move(c.dx, c.dy)) {
-        await inputModel.tap(MouseButtons.wheel);
-      }
-      return;
-    }
     if (!isTwoFingerTap) return;
     final mid = (positions[0] + positions[1]) / 2;
     if (ffi.cursorModel.shouldBlock(mid.dx, mid.dy)) return;
@@ -625,17 +609,7 @@ class _RawTouchGestureDetectorRegionState
                     .toJson()));
       }
     } else {
-      // mobile: like Chrome Remote Desktop, two fingers moving together scroll, pinching zooms.
-      if (!_pinching && (d.scale - 1).abs() < 0.08) {
-        _twoFingerScrollIntegral += d.focalPointDelta.dy / 12;
-        final steps = _twoFingerScrollIntegral.truncate();
-        if (steps != 0) {
-          _twoFingerScrollIntegral -= steps;
-          await inputModel.scroll(steps);
-        }
-        return;
-      }
-      _pinching = true;
+      // mobile
       ffi.canvasModel.updateScale(d.scale / _scale, d.focalPoint);
       _scale = d.scale;
       ffi.canvasModel.panX(d.focalPointDelta.dx);
@@ -656,8 +630,6 @@ class _RawTouchGestureDetectorRegionState
     } else {
       // mobile
       _scale = 1;
-      _pinching = false;
-      _twoFingerScrollIntegral = 0;
       // No idea why we need to set the view style to "" here.
       // bind.sessionSetViewStyle(sessionId: sessionId, value: "");
     }

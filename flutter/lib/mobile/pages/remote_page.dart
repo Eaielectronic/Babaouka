@@ -757,6 +757,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                   setState(() {
                     gFFI.ffiModel.toggleTouchMode();
                   });
+                  bind.mainSetLocalOption(
+                      key: kOptionTouchMode,
+                      value: gFFI.ffiModel.touchMode ? 'Y' : 'N');
                 },
               ),
               const SizedBox(height: 8),
